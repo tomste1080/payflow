@@ -24,7 +24,7 @@ public class User {
     @Column(name = "last_name")
     private String lastName;
     @Column(name = "pesel")
-    private String PESEL;
+    private String pesel;
     @Email
     private String email;
     @Size(min = 8, max = 255)
