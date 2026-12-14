@@ -28,4 +28,25 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.CONFLICT)
                 .body(e.getMessage());
     }
+
+    @ExceptionHandler(AccountNotFoundException.class)
+    ResponseEntity<String> handleAccountNotFoundException(AccountNotFoundException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(e.getMessage());
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    ResponseEntity<String> handleUserNotFoundException(UserNotFoundException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(e.getMessage());
+    }
+
+    @ExceptionHandler(UserAccountStatusException.class)
+    ResponseEntity<String> handleUserAccountStatusException(UserAccountStatusException e) {
+        return ResponseEntity
+                .status(HttpStatus.LOCKED)
+                .body(e.getMessage());
+    }
 }
