@@ -49,4 +49,25 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.LOCKED)
                 .body(e.getMessage());
     }
+
+    @ExceptionHandler(NotEnoughCashBalanceException.class)
+    ResponseEntity<String> handleNotEnoughCashBalanceException(NotEnoughCashBalanceException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(e.getMessage());
+    }
+
+    @ExceptionHandler(SameTransferAccountException.class)
+    ResponseEntity<String> handleSameTransferAccountException(SameTransferAccountException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidRecipientAccountException.class)
+    ResponseEntity<String> handleNotUserRoleException(InvalidRecipientAccountException e) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(e.getMessage());
+    }
 }

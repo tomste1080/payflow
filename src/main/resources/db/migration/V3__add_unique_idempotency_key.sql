@@ -1,0 +1,1 @@
+ALTER TABLE transfer ADD CONSTRAINT uk_transfer_initiated_by_idempotency_key UNIQUE (initiated_by, idempotency_key);
