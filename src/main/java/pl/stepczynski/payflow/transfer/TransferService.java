@@ -14,6 +14,8 @@ import pl.stepczynski.payflow.user.User;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -36,8 +38,14 @@ public class TransferService {
         if (byIdempotencyKey.isPresent()) {
             return TransferDtoMapper.toDto(byIdempotencyKey.get());
         }
-        Account fromAccount = findUserAccount(fromUserId);
-        Account toAccount = findAccountByPhoneNumber(phoneNumber);
+        Long accountIdByUserId = findAccountIdByUserId(fromUserId);
+        Long accountIdByPhoneNumber = findAccountIdByUserPhoneNumber(phoneNumber);
+        if (accountIdByUserId.equals(accountIdByPhoneNumber)) {
+            throw new SameTransferAccountException("Sender and recipient couldn't be the same");
+        }
+        Map<Long, Account> accountMap = lockAccounts(accountIdByUserId, accountIdByPhoneNumber);
+        Account fromAccount = accountMap.get(accountIdByUserId);
+        Account toAccount = accountMap.get(accountIdByPhoneNumber);
         checkConditions(fromAccount, toAccount, sum);
         BigDecimal fromAccountCashBalanceAfterTransfer = fromAccount.getCashBalance().subtract(sum);
         BigDecimal toAccountCashBalanceAfterTransfer = toAccount.getCashBalance().add(sum);
@@ -69,9 +77,32 @@ public class TransferService {
         }
     }
 
-    private Account findAccountByPhoneNumber(String phoneNumber) {
-        return accountRepository.findByUser_PhoneNumber(phoneNumber)
-                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account by phone number: " + phoneNumber));
+    private Long findAccountIdByUserId(Long userId) {
+        return accountRepository.findAccountIdByUserId(userId)
+                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account ID with user ID: " + userId));
+    }
+
+    private Long findAccountIdByUserPhoneNumber(String phoneNumber) {
+        return accountRepository.findAccountIdByUserPhoneNumber(phoneNumber)
+                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account ID with phone number: " + phoneNumber));
+    }
+
+    private Long findInternalAccountId() {
+        return accountRepository.findIdAccountByAccountType(AccountType.INTERNAL)
+                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account ID with account type: " + AccountType.INTERNAL));
+    }
+
+    private Map<Long, Account> lockAccounts(Long firstId, Long secondId) {
+        long min = Math.min(firstId, secondId);
+        long max = Math.max(firstId, secondId);
+        Account minIdAccount = accountRepository.findByIdForUpdate(min)
+                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account with ID: " + min));
+        Account maxIdAccount = accountRepository.findByIdForUpdate(max)
+                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account with ID: " + max));
+        Map<Long, Account> accountMap = new HashMap<>();
+        accountMap.put(min, minIdAccount);
+        accountMap.put(max, maxIdAccount);
+        return accountMap;
     }
 
     @Transactional
@@ -80,8 +111,14 @@ public class TransferService {
         if (byIdempotencyKey.isPresent()) {
             return TransferDtoMapper.toDto(byIdempotencyKey.get());
         }
-        Account internalAccount = findInternalAccount();
-        Account userAccount = findUserAccount(userId);
+        Long accountIdByUserId = findAccountIdByUserId(userId);
+        Long internalAccountId = findInternalAccountId();
+        if (accountIdByUserId.equals(internalAccountId)) {
+            throw new SameTransferAccountException("Sender and recipient couldn't be the same");
+        }
+        Map<Long, Account> accountMap = lockAccounts(accountIdByUserId, internalAccountId);
+        Account userAccount = accountMap.get(accountIdByUserId);
+        Account internalAccount = accountMap.get(internalAccountId);
         checkUserAccountStatus(userAccount.getAccountStatus());
         internalAccount.setCashBalance(internalAccount.getCashBalance().subtract(sum));
         userAccount.setCashBalance(userAccount.getCashBalance().add(sum));
@@ -115,16 +152,6 @@ public class TransferService {
         transfer.setCompletedAt(LocalDateTime.now());
         transfer.setUser(initiatedBy);
         return transfer;
-    }
-
-    private Account findInternalAccount() {
-        return accountRepository.findByAccountType(AccountType.INTERNAL)
-                .orElseThrow(() -> new AccountNotFoundException("Couldn't find internal account"));
-    }
-
-    private Account findUserAccount(Long userId) {
-        return  accountRepository.findByUser_Id(userId)
-                .orElseThrow(() -> new AccountNotFoundException("Couldn't find account"));
     }
 
     private LedgerEntry createLedgerEntry(BigDecimal sum, BigDecimal cashBalanceAfter, Transfer transfer, Account account) {
