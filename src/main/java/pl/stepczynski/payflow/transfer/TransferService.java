@@ -51,7 +51,7 @@ public class TransferService {
         BigDecimal toAccountCashBalanceAfterTransfer = toAccount.getCashBalance().add(sum);
         fromAccount.setCashBalance(fromAccountCashBalanceAfterTransfer);
         toAccount.setCashBalance(toAccountCashBalanceAfterTransfer);
-        Transfer transfer = createTransfer(sum, fromAccount, toAccount, fromAccount.getUser(), TransferType.TRANSFER, idempotencyKey, title);
+        Transfer transfer = createTransfer(sum, null, toAccount, fromAccount.getUser(), TransferType.TRANSFER, idempotencyKey, title);
         accountRepository.save(fromAccount);
         accountRepository.save(toAccount);
         transferRepository.save(transfer);
