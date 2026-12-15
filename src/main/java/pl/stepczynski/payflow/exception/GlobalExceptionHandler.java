@@ -70,4 +70,11 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(e.getMessage());
     }
+
+    @ExceptionHandler(DailyLimitExceedException.class)
+    ResponseEntity<String> handleDailyLimitExceedException(DailyLimitExceedException e) {
+        return ResponseEntity
+                .status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(e.getMessage());
+    }
 }

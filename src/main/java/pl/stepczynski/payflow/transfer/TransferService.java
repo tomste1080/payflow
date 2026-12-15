@@ -1,5 +1,6 @@
 package pl.stepczynski.payflow.transfer;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.stepczynski.payflow.account.Account;
@@ -13,7 +14,10 @@ import pl.stepczynski.payflow.transfer.dto.TransferDto;
 import pl.stepczynski.payflow.user.User;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -24,12 +28,31 @@ public class TransferService {
     private final LedgerEntryRepository ledgerEntryRepository;
     private final TransferRepository transferRepository;
 
+    @Value("${payflow.limits.daily-transfer}")
+    private  BigDecimal dailyLimit;
+
     public TransferService(AccountRepository accountRepository,
                            LedgerEntryRepository ledgerEntryRepository,
                            TransferRepository transferRepository) {
         this.accountRepository = accountRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
         this.transferRepository = transferRepository;
+    }
+
+    private LocalDateTime getStartOfDay() {
+        ZoneId warsaw = ZoneId.of("Europe/Warsaw");
+        return LocalDate.now(warsaw)
+                .atStartOfDay(warsaw)
+                .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+    }
+
+    public void checkDailyLimit(Account fromAccount, BigDecimal sum) {
+        LocalDateTime startOfDay = getStartOfDay();
+        BigDecimal sumFromDay = transferRepository.sumTransferSince(fromAccount.getId(), TransferType.TRANSFER, TransferStatus.COMPLETED, startOfDay);
+        BigDecimal totalSum = sumFromDay.add(sum);
+        if (totalSum.compareTo(dailyLimit) > 0) {
+            throw new DailyLimitExceedException("Daily transfer limit exceeded");
+        }
     }
 
     @Transactional
@@ -47,6 +70,7 @@ public class TransferService {
         Account fromAccount = accountMap.get(accountIdByUserId);
         Account toAccount = accountMap.get(accountIdByPhoneNumber);
         checkConditions(fromAccount, toAccount, sum);
+        checkDailyLimit(fromAccount, sum);
         BigDecimal fromAccountCashBalanceAfterTransfer = fromAccount.getCashBalance().subtract(sum);
         BigDecimal toAccountCashBalanceAfterTransfer = toAccount.getCashBalance().add(sum);
         fromAccount.setCashBalance(fromAccountCashBalanceAfterTransfer);
