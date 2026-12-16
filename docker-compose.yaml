@@ -1,0 +1,29 @@
+services:
+  mysql:
+    image: mysql:9.7.4.1
+    container_name: payflow-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: payflow_db
+      MYSQL_USER: payflow
+      MYSQL_PASSWORD: payflow
+    ports:
+      - "3307:3306"
+    volumes:
+      - payflow-mysql-data:/var/lib/mysql
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/payflow_db?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      DB_USERNAME: payflow
+      DB_PASSWORD: payflow
+    depends_on:
+      - mysql
+
+
+volumes:
+  payflow-mysql-data:
+
+
