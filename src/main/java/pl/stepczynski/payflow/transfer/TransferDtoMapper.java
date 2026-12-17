@@ -5,6 +5,7 @@ import pl.stepczynski.payflow.transfer.dto.TransferDto;
 public class TransferDtoMapper {
     static TransferDto toDto(Transfer transfer) {
         TransferDto transferDto = new TransferDto();
+        transferDto.setId(transfer.getId());
         transferDto.setTransferType(transfer.getTransferType());
         transferDto.setTransferStatus(transfer.getTransferStatus());
         transferDto.setAmount(transfer.getAmount());

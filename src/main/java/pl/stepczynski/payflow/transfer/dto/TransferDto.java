@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 public class TransferDto {
+    private Long id;
     private TransferType transferType;
     private TransferStatus transferStatus;
     private BigDecimal amount;

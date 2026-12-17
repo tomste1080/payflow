@@ -11,6 +11,13 @@ services:
       - "3307:3306"
     volumes:
       - payflow-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+      start_interval: 2s
   app:
     build: .
     ports:
@@ -20,7 +27,8 @@ services:
       DB_USERNAME: payflow
       DB_PASSWORD: payflow
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
 
 
 volumes:
