@@ -1,7 +1,9 @@
 package pl.stepczynski.payflow.exception;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -9,72 +11,41 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(NotMatchPasswordException.class)
-    ResponseEntity<String> handleNotMatchPasswordException(NotMatchPasswordException e) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(e.getMessage());
+    ProblemDetail handleBadRequest(NotMatchPasswordException e) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid request", e);
     }
 
-    @ExceptionHandler(EmailAlreadyExistException.class)
-    ResponseEntity<String> handleEmailAlreadyExistException(EmailAlreadyExistException e) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(e.getMessage());
+    @ExceptionHandler({PhoneNumberAlreadyExistException.class, EmailAlreadyExistException.class})
+    ProblemDetail handleConflict(RuntimeException e) {
+        return problem(HttpStatus.CONFLICT, "Resource already exists", e);
     }
 
-    @ExceptionHandler(PhoneNumberAlreadyExistException.class)
-    ResponseEntity<String> handlePhoneNumberAlreadyExistException(PhoneNumberAlreadyExistException e) {
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(e.getMessage());
+    @ExceptionHandler({AccountNotFoundException.class, UserNotFoundException.class})
+    ProblemDetail handleNotFound(RuntimeException e) {
+        return problem(HttpStatus.NOT_FOUND, "Resource not found", e);
     }
 
-    @ExceptionHandler(AccountNotFoundException.class)
-    ResponseEntity<String> handleAccountNotFoundException(AccountNotFoundException e) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(e.getMessage());
+    @ExceptionHandler({UserAccountStatusException.class, DisabledException.class})
+    ProblemDetail handleForbidden(UserAccountStatusException e) {
+        return problem(HttpStatus.FORBIDDEN, "Account is blocked", e);
     }
 
-    @ExceptionHandler(UserNotFoundException.class)
-    ResponseEntity<String> handleUserNotFoundException(UserNotFoundException e) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(e.getMessage());
+    @ExceptionHandler({NotEnoughCashBalanceException.class,
+            SameTransferAccountException.class,
+            InvalidRecipientAccountException.class,
+            DailyLimitExceedException.class})
+    ProblemDetail handleUnprocessableContent(RuntimeException e) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Operation not allowed",e);
     }
 
-    @ExceptionHandler(UserAccountStatusException.class)
-    ResponseEntity<String> handleUserAccountStatusException(UserAccountStatusException e) {
-        return ResponseEntity
-                .status(HttpStatus.LOCKED)
-                .body(e.getMessage());
+    @ExceptionHandler(BadCredentialsException.class)
+    ProblemDetail handleUnauthorized(RuntimeException e) {
+        return problem(HttpStatus.UNAUTHORIZED, "Invalid credentials", e);
     }
 
-    @ExceptionHandler(NotEnoughCashBalanceException.class)
-    ResponseEntity<String> handleNotEnoughCashBalanceException(NotEnoughCashBalanceException e) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(e.getMessage());
-    }
-
-    @ExceptionHandler(SameTransferAccountException.class)
-    ResponseEntity<String> handleSameTransferAccountException(SameTransferAccountException e) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(e.getMessage());
-    }
-
-    @ExceptionHandler(InvalidRecipientAccountException.class)
-    ResponseEntity<String> handleNotUserRoleException(InvalidRecipientAccountException e) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(e.getMessage());
-    }
-
-    @ExceptionHandler(DailyLimitExceedException.class)
-    ResponseEntity<String> handleDailyLimitExceedException(DailyLimitExceedException e) {
-        return ResponseEntity
-                .status(HttpStatus.UNPROCESSABLE_CONTENT)
-                .body(e.getMessage());
+    private ProblemDetail problem(HttpStatus status, String title, RuntimeException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
+        problem.setTitle(title);
+        return problem;
     }
 }

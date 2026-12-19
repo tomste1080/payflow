@@ -25,9 +25,7 @@ public class User {
     private String lastName;
     @Column(name = "pesel")
     private String pesel;
-    @Email
     private String email;
-    @Size(min = 8, max = 255)
     private String password;
     @Column(name = "phone_number")
     private String phoneNumber;
