@@ -17,7 +17,7 @@ public class AccountNumberGenerator {
         return sb.toString();
     }
 
-    public String format(String accountNumber) {
+    public static String format(String accountNumber) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < accountNumber.length(); i++) {
             if (i >= 2 && (i-2) % 4 == 0) {
