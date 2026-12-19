@@ -2,10 +2,10 @@ package pl.stepczynski.payflow.admin;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.stepczynski.payflow.exception.CannotBlockAdminException;
+import pl.stepczynski.payflow.exception.UserNotFoundException;
 import pl.stepczynski.payflow.user.*;
 import pl.stepczynski.payflow.user.dto.UserDto;
 
@@ -34,7 +34,7 @@ public class AdminService {
 
     private User findUserById(Long userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
     }
 
     @Transactional(readOnly = true)

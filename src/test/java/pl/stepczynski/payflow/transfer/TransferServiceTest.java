@@ -15,7 +15,6 @@ import pl.stepczynski.payflow.exception.*;
 import pl.stepczynski.payflow.ledger_entry.LedgerEntryRepository;
 import pl.stepczynski.payflow.transfer.dto.TransferDto;
 import pl.stepczynski.payflow.user.User;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
