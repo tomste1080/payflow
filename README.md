@@ -34,6 +34,9 @@ The application issues its own signed JWT tokens on login and validates them as 
 ### Paginated history
 Transaction history is returned as pages built from ledger entries, with the counterparty account for each operation. Related entities are fetched with an entity graph to avoid the N+1 query problem.
 
+### Role-based access
+Admin endpoints under `/api/admin/**` are restricted to users with the `ADMIN` role, which is read from the JWT `role` claim. Admin accounts (including the internal system account) cannot be blocked.
+
 ## Running the application
 
 ### Option 1: everything in Docker
@@ -73,6 +76,10 @@ The default values are intended for local development only. Always set real valu
 | `POST` | `/api/accounts/top-up` | Bearer | Top up your account |
 | `POST` | `/api/accounts/transfer` | Bearer | Send money to another user by phone number |
 | `GET` | `/api/accounts/history` | Bearer | Paginated transaction history (`?page=0&size=20`) |
+| `GET` | `/api/users/me` | Bearer | Current user's profile, account number and balance |
+| `GET` | `/api/admin/users` | Bearer (ADMIN) | Paginated list of users |
+| `PATCH` | `/api/admin/users/{id}/block` | Bearer (ADMIN) | Block a user account |
+| `PATCH` | `/api/admin/users/{id}/unblock` | Bearer (ADMIN) | Unblock a user account |
 
 ### Example flow
 
@@ -133,5 +140,4 @@ The schema is managed by Flyway migrations in `src/main/resources/db/migration`:
 ## Possible extensions
 
 - Money requests between users
-- Admin endpoints for blocking accounts
 - Event-driven notifications with Kafka

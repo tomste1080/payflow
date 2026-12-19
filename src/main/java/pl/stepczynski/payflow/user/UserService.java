@@ -3,23 +3,29 @@ package pl.stepczynski.payflow.user;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.stepczynski.payflow.account.Account;
+import pl.stepczynski.payflow.account.AccountRepository;
 import pl.stepczynski.payflow.account.AccountService;
-import pl.stepczynski.payflow.exception.EmailAlreadyExistException;
-import pl.stepczynski.payflow.exception.NotMatchPasswordException;
-import pl.stepczynski.payflow.exception.PhoneNumberAlreadyExistException;
+import pl.stepczynski.payflow.exception.*;
 import pl.stepczynski.payflow.user.dto.RegisterUserDto;
 import pl.stepczynski.payflow.user.dto.UserDto;
+import pl.stepczynski.payflow.user.dto.UserProfileDto;
 
 @Service
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AccountService accountService;
+    private final AccountRepository accountRepository;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AccountService accountService) {
+    public UserService(UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       AccountService accountService,
+                       AccountRepository accountRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.accountService = accountService;
+        this.accountRepository = accountRepository;
     }
 
     @Transactional
@@ -49,5 +55,13 @@ public class UserService {
         user.setUserRole(UserRole.USER);
         user.setUserStatus(UserStatus.ACTIVE);
         return user;
+    }
+
+    public UserProfileDto getProfile(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        Account account = accountRepository.findByUser_Id(userId)
+                .orElseThrow(() -> new AccountNotFoundException("Account not found"));
+        return UserDtoMapper.toUserProfileDto(user, account);
     }
 }

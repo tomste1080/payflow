@@ -25,7 +25,7 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Resource not found", e);
     }
 
-    @ExceptionHandler({UserAccountStatusException.class, DisabledException.class})
+    @ExceptionHandler(UserAccountStatusException.class)
     ProblemDetail handleForbidden(UserAccountStatusException e) {
         return problem(HttpStatus.FORBIDDEN, "Account is blocked", e);
     }
@@ -33,14 +33,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({NotEnoughCashBalanceException.class,
             SameTransferAccountException.class,
             InvalidRecipientAccountException.class,
-            DailyLimitExceedException.class})
+            DailyLimitExceedException.class,
+            CannotBlockAdminException.class})
     ProblemDetail handleUnprocessableContent(RuntimeException e) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Operation not allowed",e);
     }
 
-    @ExceptionHandler(BadCredentialsException.class)
+    @ExceptionHandler({BadCredentialsException.class, DisabledException.class})
     ProblemDetail handleUnauthorized(RuntimeException e) {
-        return problem(HttpStatus.UNAUTHORIZED, "Invalid credentials", e);
+        ProblemDetail problem = problem(HttpStatus.UNAUTHORIZED, "Invalid credentials", e);
+        problem.setDetail("Invalid email or password");
+        return problem;
     }
 
     private ProblemDetail problem(HttpStatus status, String title, RuntimeException e) {

@@ -1,7 +1,10 @@
 package pl.stepczynski.payflow.user;
 
+import pl.stepczynski.payflow.account.Account;
+import pl.stepczynski.payflow.account.AccountNumberGenerator;
 import pl.stepczynski.payflow.user.dto.RegisterUserDto;
 import pl.stepczynski.payflow.user.dto.UserDto;
+import pl.stepczynski.payflow.user.dto.UserProfileDto;
 
 public class UserDtoMapper {
     static User toEntity(RegisterUserDto registerUserDto) {
@@ -15,7 +18,7 @@ public class UserDtoMapper {
         return user;
     }
 
-    static UserDto toDto(User user) {
+    public static UserDto toDto(User user) {
         UserDto userDto = new UserDto();
         userDto.setId(user.getId());
         userDto.setFirstName(user.getFirstName());
@@ -27,5 +30,17 @@ public class UserDtoMapper {
         userDto.setUserRole(user.getUserRole());
         userDto.setUserStatus(user.getUserStatus());
         return userDto;
+    }
+
+    static UserProfileDto toUserProfileDto(User user, Account account) {
+        UserProfileDto dto = new UserProfileDto();
+        dto.setFirstName(user.getFirstName());
+        dto.setLastName(user.getLastName());
+        dto.setEmail(user.getEmail());
+        dto.setPhoneNumber(user.getPhoneNumber());
+        dto.setAccountNumber(AccountNumberGenerator.format(account.getAccountNumber()));
+        dto.setCashBalance(account.getCashBalance());
+        dto.setCurrency(account.getCurrency());
+        return dto;
     }
 }
