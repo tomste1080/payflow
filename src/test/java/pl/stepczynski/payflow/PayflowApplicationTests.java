@@ -1,11 +1,9 @@
 package pl.stepczynski.payflow;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
 
-@SpringBootTest
-class PayflowApplicationTests {
+class PayflowApplicationTests extends IntegrationTestBase {
 
     @Test
     void contextLoads() {
