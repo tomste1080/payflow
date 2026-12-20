@@ -20,7 +20,15 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Resource already exists", e);
     }
 
-    @ExceptionHandler({AccountNotFoundException.class, UserNotFoundException.class})
+    @ExceptionHandler(InvalidMoneyRequestStatusException.class)
+    ProblemDetail handleInvalidRequestState(RuntimeException e) {
+        return problem(HttpStatus.CONFLICT, "Invalid request state", e);
+    }
+
+    @ExceptionHandler({AccountNotFoundException.class,
+            UserNotFoundException.class,
+            MoneyRequestNotFoundException.class,
+            TransferNotFoundException.class})
     ProblemDetail handleNotFound(RuntimeException e) {
         return problem(HttpStatus.NOT_FOUND, "Resource not found", e);
     }

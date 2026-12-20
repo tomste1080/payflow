@@ -1,6 +1,6 @@
 # PayFlow
 
-A digital wallet REST API built with Spring Boot. Users can register, log in with JWT, top up their account, send money to other users by phone number and browse a paginated transaction history.
+A digital wallet REST API built with Spring Boot. Users can register, log in with JWT, top up their account, send money to other users by phone number, request money from other users and browse a paginated transaction history. Administrators can block and unblock user accounts.
 
 The project focuses on the things that matter in financial systems: consistent balances, safe concurrent transfers and protection against duplicated requests.
 
@@ -28,14 +28,35 @@ Top-up and transfer requests require an `Idempotency-Key` header. If a client re
 ### Daily transfer limit
 Outgoing transfers are limited per day (configurable, default 50 000 PLN). The day boundary is calculated in the `Europe/Warsaw` time zone.
 
+### Money requests
+A user can ask another user for money by phone number. The payer sees the request in their incoming list and can **accept** or **reject** it. Requests follow a simple state machine: `PENDING → ACCEPTED` or `PENDING → REJECTED`; any other transition is rejected with `409 Conflict`.
+
+- Only the payer can resolve a request. For anyone else the request behaves as if it did not exist (`404`), so its existence is not revealed.
+- The request row is locked during accept/reject, so two simultaneous accept clicks cannot produce two transfers.
+- Accepting reuses the regular transfer logic (balance check, locks, daily limit, account status). The idempotency key is derived from the request id, so one request can never create more than one transfer.
+- If the transfer fails (e.g. insufficient funds), the whole transaction is rolled back and the request stays `PENDING`.
+
 ### Stateless JWT authentication
 The application issues its own signed JWT tokens on login and validates them as an OAuth2 resource server. The user id is taken from the token (`sub` claim), never from request parameters, so a user can only operate on their own account. Blocked users cannot log in.
 
-### Paginated history
-Transaction history is returned as pages built from ledger entries, with the counterparty account for each operation. Related entities are fetched with an entity graph to avoid the N+1 query problem.
-
 ### Role-based access
 Admin endpoints under `/api/admin/**` are restricted to users with the `ADMIN` role, which is read from the JWT `role` claim. Admin accounts (including the internal system account) cannot be blocked.
+
+### Consistent error responses
+All errors are returned in the standard **Problem Details** format (RFC 9457):
+
+```json
+{
+  "title": "Operation not allowed",
+  "status": 422,
+  "detail": "Not enough cash balance"
+}
+```
+
+Failed logins return the same generic `401` message for a wrong password and for a blocked account, so the API does not reveal which accounts exist.
+
+### Paginated history
+Transaction history is returned as pages built from ledger entries, with the counterparty account for each operation. Related entities are fetched with an entity graph to avoid the N+1 query problem.
 
 ## Running the application
 
@@ -69,14 +90,36 @@ The default values are intended for local development only. Always set real valu
 
 ## API
 
+### Authentication
+
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `POST` | `/api/auth/register` | – | Register a new user (an account is created automatically) |
 | `POST` | `/api/auth/login` | – | Log in and receive a JWT |
+
+### Account and transfers
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/users/me` | Bearer | Current user's profile, account number and balance |
 | `POST` | `/api/accounts/top-up` | Bearer | Top up your account |
 | `POST` | `/api/accounts/transfer` | Bearer | Send money to another user by phone number |
 | `GET` | `/api/accounts/history` | Bearer | Paginated transaction history (`?page=0&size=20`) |
-| `GET` | `/api/users/me` | Bearer | Current user's profile, account number and balance |
+
+### Money requests
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/money-requests` | Bearer | Request money from another user by phone number |
+| `GET` | `/api/money-requests/incoming` | Bearer | Requests sent to you (paginated) |
+| `GET` | `/api/money-requests/outgoing` | Bearer | Requests you have sent (paginated) |
+| `POST` | `/api/money-requests/{id}/accept` | Bearer | Accept a request and pay it |
+| `POST` | `/api/money-requests/{id}/reject` | Bearer | Reject a request |
+
+### Administration
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
 | `GET` | `/api/admin/users` | Bearer (ADMIN) | Paginated list of users |
 | `PATCH` | `/api/admin/users/{id}/block` | Bearer (ADMIN) | Block a user account |
 | `PATCH` | `/api/admin/users/{id}/unblock` | Bearer (ADMIN) | Unblock a user account |
@@ -116,7 +159,23 @@ Content-Type: application/json
 }
 ```
 
-Requests without a valid token return `401 Unauthorized`.
+**3. Request money**
+
+```http
+POST /api/money-requests
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+Content-Type: application/json
+
+{
+  "phoneNumber": "500600700",
+  "amount": 20.00,
+  "title": "Pizza on Friday"
+}
+```
+
+The payer then calls `POST /api/money-requests/{id}/accept` with their own token.
+
+Requests without a valid token return `401 Unauthorized`; requests to admin endpoints without the `ADMIN` role return `403 Forbidden`.
 
 ## Tests
 
@@ -124,7 +183,7 @@ Requests without a valid token return `401 Unauthorized`.
 ./mvnw test
 ```
 
-- **Unit tests** (JUnit 5 + Mockito) cover the business rules of transfers, top-ups and registration: insufficient balance, blocked accounts, daily limit, idempotency and more.
+- **Unit tests** (JUnit 5 + Mockito) cover the business rules of transfers, top-ups, registration, user profile, account blocking and money requests: insufficient balance, blocked accounts, daily limit, idempotency, request state transitions and more.
 - **Integration tests** run against a real MySQL instance started by **Testcontainers**. They verify a full top-up and transfer flow, including the double-entry rule (sum of all ledger entries equals zero).
 
 Integration tests require Docker to be running.
@@ -136,8 +195,9 @@ The schema is managed by Flyway migrations in `src/main/resources/db/migration`:
 - `V1` – tables: `user`, `account`, `transfer`, `ledger_entry`
 - `V2` – internal system account used for top-ups
 - `V3` – unique constraint on `(initiated_by, idempotency_key)`
+- `V4` – `money_request` table
 
 ## Possible extensions
 
-- Money requests between users
 - Event-driven notifications with Kafka
+- Cancelling a pending money request by the requester

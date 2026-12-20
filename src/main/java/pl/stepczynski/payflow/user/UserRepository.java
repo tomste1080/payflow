@@ -11,6 +11,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Override
     Optional<User> findById(Long aLong);
 
+    Optional<User> findByPhoneNumber(String phoneNumber);
+
     Optional<User> findByEmail(String email);
 
     boolean existsByEmail(String email);

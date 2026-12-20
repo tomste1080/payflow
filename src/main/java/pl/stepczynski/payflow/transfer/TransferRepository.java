@@ -12,6 +12,9 @@ public interface TransferRepository extends JpaRepository<Transfer, Long> {
 
     Optional<Transfer> findByIdempotencyKeyAndUser_Id(String idempotencyKey, Long userId);
 
+    @Override
+    Optional<Transfer> findById(Long aLong);
+
     String id(Long id);
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM Transfer t " +
