@@ -1,6 +1,7 @@
 package pl.stepczynski.payflow.transfer;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.stepczynski.payflow.account.Account;
@@ -10,6 +11,7 @@ import pl.stepczynski.payflow.account.AccountType;
 import pl.stepczynski.payflow.exception.*;
 import pl.stepczynski.payflow.ledger_entry.LedgerEntry;
 import pl.stepczynski.payflow.ledger_entry.LedgerEntryRepository;
+import pl.stepczynski.payflow.notification.TransferCompletedEvent;
 import pl.stepczynski.payflow.transfer.dto.TransferDto;
 import pl.stepczynski.payflow.user.User;
 
@@ -27,16 +29,19 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
     private final TransferRepository transferRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Value("${payflow.limits.daily-transfer}")
     private  BigDecimal dailyLimit;
 
     public TransferService(AccountRepository accountRepository,
                            LedgerEntryRepository ledgerEntryRepository,
-                           TransferRepository transferRepository) {
+                           TransferRepository transferRepository,
+                           ApplicationEventPublisher applicationEventPublisher) {
         this.accountRepository = accountRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
         this.transferRepository = transferRepository;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     private LocalDateTime getStartOfDay() {
@@ -83,6 +88,9 @@ public class TransferService {
         LedgerEntry toAccountLedgerEntry = createLedgerEntry(sum, toAccountCashBalanceAfterTransfer, transfer, toAccount);
         ledgerEntryRepository.save(fromAccountLedgerEntry);
         ledgerEntryRepository.save(toAccountLedgerEntry);
+        TransferCompletedEvent transferEvent = new TransferCompletedEvent(transfer.getId(), fromUserId,
+                toAccount.getUser().getId(), transfer.getAmount(), transfer.getCurrency(), transfer.getTitle(), LocalDateTime.now());
+        applicationEventPublisher.publishEvent(transferEvent);
         return TransferDtoMapper.toDto(transfer);
     }
 

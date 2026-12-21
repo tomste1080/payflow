@@ -7,8 +7,10 @@ import org.springframework.kafka.config.TopicBuilder;
 
 @Configuration
 public class KafkaConfig {
+    public static final String TRANSFER_EVENTS_TOPIC = "transfer-events";
+
     @Bean
     public NewTopic transferEventsTopic() {
-        return TopicBuilder.name("transfer-events").build();
+        return TopicBuilder.name(TRANSFER_EVENTS_TOPIC).build();
     }
 }

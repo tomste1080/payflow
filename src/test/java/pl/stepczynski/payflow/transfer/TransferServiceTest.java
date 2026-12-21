@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import pl.stepczynski.payflow.account.Account;
 import pl.stepczynski.payflow.account.AccountRepository;
@@ -32,6 +33,8 @@ public class TransferServiceTest {
     private LedgerEntryRepository ledgerEntryRepository;
     @Mock
     private TransferRepository transferRepository;
+    @Mock
+    ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private TransferService transferService;
@@ -193,6 +196,10 @@ public class TransferServiceTest {
 
         User user = new User();
         user.setId(1L);
+
+        User recipientUser = new User();
+        recipientUser.setId(2L);
+        recipient.setUser(recipientUser);
 
         sender.setUser(user);
 
