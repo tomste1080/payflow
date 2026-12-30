@@ -1,6 +1,6 @@
 # PayFlow
 
-A digital wallet REST API built with Spring Boot. Users can register, log in with JWT, top up their account, send money to other users by phone number, request money from other users and browse a paginated transaction history. Administrators can block and unblock user accounts.
+A digital wallet REST API built with Spring Boot. Users can register, log in with JWT, top up their account, send money to other users by phone number, request money from other users, receive notifications about incoming transfers and browse a paginated transaction history. Administrators can block and unblock user accounts.
 
 The project focuses on the things that matter in financial systems: consistent balances, safe concurrent transfers and protection against duplicated requests.
 
@@ -10,6 +10,7 @@ The project focuses on the things that matter in financial systems: consistent b
 - **Spring Security** with **OAuth2 Resource Server** (JWT, HMAC SHA-256)
 - **Spring Data JPA** / Hibernate
 - **MySQL 9**, **Flyway** migrations
+- **Apache Kafka** (KRaft mode, Spring for Apache Kafka)
 - **Docker**, **Docker Compose** (multi-stage build)
 - **JUnit 5**, **Mockito**, **Testcontainers**
 - Lombok, Bean Validation
@@ -35,6 +36,15 @@ A user can ask another user for money by phone number. The payer sees the reques
 - The request row is locked during accept/reject, so two simultaneous accept clicks cannot produce two transfers.
 - Accepting reuses the regular transfer logic (balance check, locks, daily limit, account status). The idempotency key is derived from the request id, so one request can never create more than one transfer.
 - If the transfer fails (e.g. insufficient funds), the whole transaction is rolled back and the request stays `PENDING`.
+
+### Event-driven notifications (Kafka)
+After a successful transfer the recipient gets a notification, e.g. *"You received 30.00 PLN from Jan Kowalski: Dinner"*. The transfer logic and the notifications are decoupled through Kafka:
+
+1. `TransferService` publishes a `TransferCompletedEvent` inside the application.
+2. A `@TransactionalEventListener` sends the event to the `transfer-events` topic **only after the database transaction commits**, so no notification is ever sent for a transfer that was rolled back.
+3. A `@KafkaListener` consumes the event and stores a notification for the recipient.
+
+The recipient id is used as the message key, so events for one user keep their order. Kafka delivers messages *at least once*, so the consumer is **idempotent**: it skips events whose transfer already has a notification, and a unique constraint on `transfer_id` guards against duplicates at the database level.
 
 ### Stateless JWT authentication
 The application issues its own signed JWT tokens on login and validates them as an OAuth2 resource server. The user id is taken from the token (`sub` claim), never from request parameters, so a user can only operate on their own account. Blocked users cannot log in.
@@ -68,12 +78,12 @@ Requirements: Docker Desktop.
 docker compose up --build
 ```
 
-The API is available at `http://localhost:8080`. MySQL is exposed on port `3307`.
+The API is available at `http://localhost:8080`. MySQL is exposed on port `3307`, Kafka on port `9092`.
 
 ### Option 2: database in Docker, application from the IDE
 
 ```bash
-docker compose up -d mysql
+docker compose up -d mysql kafka
 ```
 
 Then run `PayflowApplication` from your IDE (requires JDK 25).
@@ -85,6 +95,7 @@ Then run `PayflowApplication` from your IDE (requires JDK 25).
 | `DB_USERNAME` | Database user | `payflow` |
 | `DB_PASSWORD` | Database password | `payflow` |
 | `JWT_SECRET` | Secret used to sign tokens (min. 32 characters) | development key |
+| `KAFKA_BOOTSTRAP_SERVERS` | Kafka broker address | `localhost:9092` |
 
 The default values are intended for local development only. Always set real values through environment variables outside your machine.
 
@@ -115,6 +126,12 @@ The default values are intended for local development only. Always set real valu
 | `GET` | `/api/money-requests/outgoing` | Bearer | Requests you have sent (paginated) |
 | `POST` | `/api/money-requests/{id}/accept` | Bearer | Accept a request and pay it |
 | `POST` | `/api/money-requests/{id}/reject` | Bearer | Reject a request |
+
+### Notifications
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/notifications` | Bearer | Your notifications, newest first (paginated) |
 
 ### Administration
 
@@ -183,7 +200,7 @@ Requests without a valid token return `401 Unauthorized`; requests to admin endp
 ./mvnw test
 ```
 
-- **Unit tests** (JUnit 5 + Mockito) cover the business rules of transfers, top-ups, registration, user profile, account blocking and money requests: insufficient balance, blocked accounts, daily limit, idempotency, request state transitions and more.
+- **Unit tests** (JUnit 5 + Mockito) cover the business rules of transfers, top-ups, registration, user profile, account blocking, money requests and notifications: insufficient balance, blocked accounts, daily limit, idempotency, request state transitions, duplicate event handling and more.
 - **Integration tests** run against a real MySQL instance started by **Testcontainers**. They verify a full top-up and transfer flow, including the double-entry rule (sum of all ledger entries equals zero).
 
 Integration tests require Docker to be running.
@@ -196,8 +213,10 @@ The schema is managed by Flyway migrations in `src/main/resources/db/migration`:
 - `V2` – internal system account used for top-ups
 - `V3` – unique constraint on `(initiated_by, idempotency_key)`
 - `V4` – `money_request` table
+- `V5` – `notification` table
 
 ## Possible extensions
 
-- Event-driven notifications with Kafka
 - Cancelling a pending money request by the requester
+- Marking notifications as read
+- Transactional outbox for guaranteed event delivery
